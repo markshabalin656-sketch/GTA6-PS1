@@ -1,140 +1,171 @@
 /*
- * GTA6-PS1 — milestone 0 graphics prototype
- * Original homebrew code. No Rockstar assets or code are used.
+ * GTA6-PS1 / COASTLINE CITY
+ * Original low-poly 3D scene prototype for PlayStation 1.
+ * Uses PSn00bSDK GTE + GPU primitives. No GTA assets or characters.
  */
-#include <assert.h>
-#include <stddef.h>
 #include <stdint.h>
+#include <stddef.h>
 #include <psxgpu.h>
+#include <psxgte.h>
+#include <inline_c.h>
 
-#define SCREEN_W 320
-#define SCREEN_H 240
-#define OT_LENGTH 16
-#define BUFFER_LENGTH 4096
+#define W 320
+#define H 240
+#define OT_LEN 256
+#define PACKET_LEN 16384
 
 typedef struct {
     DISPENV disp;
     DRAWENV draw;
-    uint32_t ot[OT_LENGTH];
-    uint8_t packets[BUFFER_LENGTH];
-} Frame;
+    uint32_t ot[OT_LEN];
+    uint8_t packets[PACKET_LEN];
+} DB;
 
-typedef struct {
-    Frame frame[2];
-    uint8_t *next;
-    int active;
-} Renderer;
+static DB db[2];
+static int active = 0;
+static uint8_t *next_packet;
 
-static void renderer_init(Renderer *r) {
-    SetDefDrawEnv(&r->frame[0].draw, 0, 0, SCREEN_W, SCREEN_H);
-    SetDefDispEnv(&r->frame[0].disp, 0, 0, SCREEN_W, SCREEN_H);
-    SetDefDrawEnv(&r->frame[1].draw, 0, SCREEN_H, SCREEN_W, SCREEN_H);
-    SetDefDispEnv(&r->frame[1].disp, 0, SCREEN_H, SCREEN_W, SCREEN_H);
+typedef struct { short a,b,c,d; } Face;
+static const SVECTOR cube[8] = {
+    {-50,-50,-50,0},{50,-50,-50,0},{-50,50,-50,0},{50,50,-50,0},
+    {-50,-50,50,0},{50,-50,50,0},{-50,50,50,0},{50,50,50,0}
+};
+static const Face faces[6] = {
+    {0,1,2,3},{4,6,5,7},{0,2,4,6},
+    {1,5,3,7},{0,4,1,5},{2,3,6,7}
+};
 
-    /* Dark blue evening sky background. */
-    setRGB0(&r->frame[0].draw, 22, 35, 58);
-    setRGB0(&r->frame[1].draw, 22, 35, 58);
-    r->frame[0].draw.isbg = 1;
-    r->frame[1].draw.isbg = 1;
-
-    r->active = 0;
-    r->next = r->frame[0].packets;
-    ClearOTagR(r->frame[0].ot, OT_LENGTH);
+static void init_video(void) {
+    ResetGraph(0);
+    SetDefDispEnv(&db[0].disp,0,0,W,H);
+    SetDefDrawEnv(&db[0].draw,0,H,W,H);
+    SetDefDispEnv(&db[1].disp,0,H,W,H);
+    SetDefDrawEnv(&db[1].draw,0,0,W,H);
+    setRGB0(&db[0].draw,25,49,68);
+    setRGB0(&db[1].draw,25,49,68);
+    db[0].draw.isbg = db[1].draw.isbg = 1;
+    db[0].draw.dtd = db[1].draw.dtd = 1;
+    ClearOTagR(db[0].ot,OT_LEN);
+    ClearOTagR(db[1].ot,OT_LEN);
+    active = 0;
+    next_packet = db[0].packets;
+    InitGeom();
+    gte_SetGeomOffset(W/2,H/2);
+    gte_SetGeomScreen(190);
+    gte_SetBackColor(70,70,70);
     SetDispMask(1);
 }
 
-static void *alloc_prim(Renderer *r, int z, size_t size) {
-    Frame *f = &r->frame[r->active];
-    uint8_t *p = r->next;
-    addPrim(&f->ot[z], p);
-    r->next += size;
-    assert(r->next <= &f->packets[BUFFER_LENGTH]);
-    return p;
+static void box(int x,int y,int z,int sx,int sy,int sz,
+                int r,int g,int b,int rz) {
+    SVECTOR rot = {0,0,rz,0};
+    VECTOR pos = {x,y,z};
+    MATRIX m;
+    int i,p;
+    POLY_F4 *poly = (POLY_F4 *)next_packet;
+    RotMatrix(&rot,&m);
+    TransMatrix(&m,&pos);
+    gte_SetRotMatrix(&m);
+    gte_SetTransMatrix(&m);
+
+    for(i=0;i<6;i++) {
+        const Face *f = &faces[i];
+        gte_ldv3(&cube[f->a],&cube[f->b],&cube[f->c]);
+        gte_rtpt();
+        gte_nclip();
+        gte_stopz(&p);
+        if(p <= 0) continue;
+        gte_ldv0(&cube[f->d]);
+        gte_rtps();
+        gte_avsz4();
+        gte_stotz(&p);
+        p >>= 2;
+        if(p <= 0 || p >= OT_LEN-1) continue;
+        setPolyF4(poly);
+        gte_stsxy0(&poly->x0);
+        gte_stsxy1(&poly->x1);
+        gte_stsxy2(&poly->x2);
+        gte_stsxy(&poly->x3);
+        setRGB0(poly,r,g,b);
+        addPrim(&db[active].ot[p],poly);
+        poly++;
+    }
+    next_packet = (uint8_t *)poly;
 }
 
-static void rect(Renderer *r, int x, int y, int w, int h,
-                 int red, int green, int blue, int z) {
-    TILE *t = (TILE *)alloc_prim(r, z, sizeof(TILE));
-    setTile(t);
-    setXY0(t, x, y);
-    setWH(t, w, h);
-    setRGB0(t, red, green, blue);
+static void draw_character(int x,int z,int shirt,int pants,int skin) {
+    /* Original stylized pedestrian: torso, head, arms and legs. */
+    box(x,25,z,24,42,18,shirt,shirt/2,shirt/3,0);
+    box(x,-18,z,17,17,17,skin,skin-18,skin-28,0);
+    box(x-22,27,z,9,35,10,shirt-12,shirt/2,shirt/3,0);
+    box(x+22,27,z,9,35,10,shirt-12,shirt/2,shirt/3,0);
+    box(x-9,72,z,10,42,12,pants,pants,pants+8,0);
+    box(x+9,72,z,10,42,12,pants,pants,pants+8,0);
 }
 
-static void text(Renderer *r, int x, int y, int z, const char *s) {
-    Frame *f = &r->frame[r->active];
-    r->next = (uint8_t *)FntSort(&f->ot[z], r->next, x, y, s);
-    assert(r->next <= &f->packets[BUFFER_LENGTH]);
+static void draw_world(int tick) {
+    int sway = (tick & 31) - 16;
+
+    /* Coastline boulevard: asphalt, sidewalks and sea-side promenade. */
+    box(0,190,1250,850,12,1500,65,68,67,0);
+    box(-330,177,1120,180,8,1300,151,145,119,0);
+    box(330,177,1120,180,8,1300,151,145,119,0);
+    box(0,169,1080,8,4,1200,220,205,157,0);
+
+    /* Low-rise blocks, hotels and a distant skyline. */
+    box(-260,-100,1050,150,260,150,116,102,86,0);
+    box(-260,-225,1050,80,12,155,206,172,119,0);
+    box(270,-145,1260,190,350,180,93,105,111,0);
+    box(270,-315,1260,100,12,185,209,180,129,0);
+    box(-30,-210,1550,230,420,190,120,113,99,0);
+    box(95,-105,1740,150,210,150,104,113,116,0);
+    box(-430,-70,1700,180,190,160,126,108,87,0);
+    box(430,-95,1850,210,240,170,104,103,96,0);
+
+    /* A distant bridge and marina-side warehouses. */
+    box(-510,30,2200,35,230,950,135,126,108,0);
+    box(500,40,2200,35,250,950,135,126,108,0);
+    box(-420,-65,2100,170,170,150,95,109,105,0);
+    box(410,-60,2180,190,180,170,111,104,89,0);
+
+    /* Traffic: simple original low-poly cars. */
+    box(-150,145,760,74,32,120,154,48,37,0);
+    box(-150,117,760,42,25,62,75,112,129,0);
+    box(180,145,960,74,32,120,40,87,135,0);
+    box(180,117,960,42,25,62,80,125,151,0);
+    box(sway*5,145,560,70,30,112,178,143,54,0);
+
+    /* Pedestrians on the promenade and the player in foreground. */
+    draw_character(-95,480,45,55,177);
+    draw_character(115,620,56,93,190);
+    draw_character(0,390,46,47,180);
+    draw_character(0,260,48,39,190);
+
+    /* Player marker is a distinct dark jacket with light trousers. */
+    box(0,60,300,30,48,22,42,58,72,0);
+    box(0,8,300,20,20,20,190,151,117,0);
+    box(-11,112,300,12,52,14,62,65,67,0);
+    box(11,112,300,12,52,14,62,65,67,0);
 }
 
-static void draw_scene(Renderer *r, int tick) {
-    /* Horizon and distant skyline. */
-    rect(r, 0, 92, 320, 28, 34, 48, 65, 10);
-    rect(r, 12, 65, 30, 55, 48, 53, 62, 9);
-    rect(r, 48, 48, 42, 72, 55, 57, 63, 9);
-    rect(r, 98, 76, 28, 44, 43, 49, 60, 9);
-    rect(r, 225, 54, 38, 66, 48, 54, 63, 9);
-    rect(r, 270, 72, 38, 48, 55, 57, 62, 9);
-
-    /* Sidewalks, asphalt and lane markings. */
-    rect(r, 0, 120, 320, 120, 83, 78, 68, 8);
-    rect(r, 0, 136, 320, 88, 42, 44, 48, 7);
-    rect(r, 0, 132, 320, 4, 176, 164, 133, 6);
-    rect(r, 0, 224, 320, 16, 75, 72, 65, 6);
-    rect(r, 28, 176, 42, 3, 204, 194, 155, 5);
-    rect(r, 118, 176, 42, 3, 204, 194, 155, 5);
-    rect(r, 208, 176, 42, 3, 204, 194, 155, 5);
-
-    /* Low-poly city blocks as deliberately simple PS1-era silhouettes. */
-    rect(r, 8, 101, 48, 31, 91, 71, 61, 4);
-    rect(r, 14, 108, 7, 6, 221, 177, 95, 3);
-    rect(r, 32, 108, 7, 6, 221, 177, 95, 3);
-    rect(r, 264, 104, 48, 28, 76, 82, 91, 4);
-    rect(r, 273, 111, 7, 6, 226, 180, 101, 3);
-    rect(r, 294, 111, 7, 6, 226, 180, 101, 3);
-
-    /* Parked car and moving traffic marker. */
-    rect(r, 72 + ((tick / 3) % 170), 151, 35, 13, 120, 35, 31, 2);
-    rect(r, 79 + ((tick / 3) % 170), 147, 20, 6, 62, 85, 104, 2);
-    rect(r, 86, 190, 48, 16, 35, 84, 139, 2);
-    rect(r, 94, 185, 30, 8, 88, 130, 169, 2);
-    rect(r, 91, 204, 9, 4, 12, 12, 12, 1);
-    rect(r, 120, 204, 9, 4, 12, 12, 12, 1);
-
-    /* Prototype player marker in the foreground. */
-    rect(r, 153, 185, 13, 22, 202, 181, 145, 1);
-    rect(r, 150, 179, 19, 9, 185, 145, 111, 1);
-    rect(r, 151, 205, 7, 9, 28, 31, 37, 1);
-    rect(r, 161, 205, 7, 9, 28, 31, 37, 1);
-
-    text(r, 8, 8, 0, "GTA6-PS1  |  CITY TEST");
-    text(r, 8, 20, 0, "MILESTONE 0 - GRAPHICS PROTOTYPE");
-    text(r, 8, 226, 0, "PS1 HOMEBREW  -  WORK IN PROGRESS");
-}
-
-static void present(Renderer *r) {
+static void present(void) {
     DrawSync(0);
     VSync(0);
-    Frame *draw = &r->frame[r->active];
-    Frame *display = &r->frame[r->active ^ 1];
-    PutDispEnv(&display->disp);
-    DrawOTagEnv(&draw->ot[OT_LENGTH - 1], &draw->draw);
-    r->active ^= 1;
-    r->next = display->packets;
-    ClearOTagR(display->ot, OT_LENGTH);
+    int old = active;
+    active ^= 1;
+    PutDispEnv(&db[active].disp);
+    DrawOTagEnv(&db[old].ot[OT_LEN-1],&db[old].draw);
+    next_packet = db[active].packets;
+    ClearOTagR(db[active].ot,OT_LEN);
 }
 
 int main(void) {
-    ResetGraph(0);
-    FntLoad(960, 0);
-
-    Renderer renderer;
-    renderer_init(&renderer);
-
-    int tick = 0;
-    for (;;) {
-        draw_scene(&renderer, tick++);
-        present(&renderer);
+    int frame = 0;
+    init_video();
+    for(;;) {
+        next_packet = db[active].packets;
+        draw_world(frame++);
+        present();
     }
     return 0;
 }
