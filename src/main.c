@@ -9,6 +9,7 @@
 #include <psxgte.h>
 #include <psxpad.h>
 #include <inline_c.h>
+#include "world.h"
 
 #define W 320
 #define H 240
@@ -117,6 +118,19 @@ static void draw_character(int x,int z,int shirt,int pants,int skin) {
 
 static void draw_world(int tick) {
     int sway = (tick & 31) - 16;
+    unsigned int i;
+
+    /* Broad island sectors from the original map blockout data. */
+    for(i=0;i<gta6_world_block_count;i++) {
+        const WorldBlock *land = &gta6_world_blocks[i];
+        int r=64, g=105, b=78;
+        if(land->type == ZONE_BEACH) { r=155; g=139; b=99; }
+        else if(land->type == ZONE_DOWNTOWN) { r=92; g=104; b=96; }
+        else if(land->type == ZONE_INDUSTRIAL) { r=103; g=105; b=99; }
+        else if(land->type == ZONE_AIRPORT) { r=128; g=126; b=112; }
+        else if(land->type == ZONE_FOREST) { r=52; g=91; b=64; }
+        box(land->x,205,land->z,land->width,8,land->depth,r,g,b,0);
+    }
 
     /* Coastline boulevard: asphalt, sidewalks and sea-side promenade. */
     box(0,190,1250,850,12,1500,65,68,67,0);
