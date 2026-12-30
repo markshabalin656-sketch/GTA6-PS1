@@ -1,0 +1,14 @@
+<?xml version="1.0"?>
+<iso_project>
+  <track type="data">
+    <identifiers
+      system="PLAYSTATION"
+      application="MONOPOLY"
+      volume="MONOPOLY"
+    />
+    <directory_tree>
+      <file name="MONOPOLY.EXE" source="monopoly.exe" />
+      <file name="SYSTEM.CNF" source="${PROJECT_SOURCE_DIR}/system.cnf" />
+    </directory_tree>
+  </track>
+</iso_project>
