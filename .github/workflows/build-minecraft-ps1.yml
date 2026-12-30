@@ -1,0 +1,54 @@
+name: Build Minecraft Creative PS1
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'minecraft-ps1/**'
+      - '.github/workflows/build-minecraft-ps1.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'minecraft-ps1/**'
+      - '.github/workflows/build-minecraft-ps1.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build unzip curl
+      - name: Install PSn00bSDK and compiler
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$HOME/psn00bsdk" "$HOME/mips-toolchain"
+          curl -L --fail --retry 3 https://github.com/Lameguy64/PSn00bSDK/releases/download/v0.24/PSn00bSDK-0.24-Linux.zip -o "$RUNNER_TEMP/sdk.zip"
+          curl -L --fail --retry 3 https://github.com/Lameguy64/PSn00bSDK/releases/download/v0.24/gcc-mipsel-none-elf-12.3.0-linux.zip -o "$RUNNER_TEMP/gcc.zip"
+          unzip -q "$RUNNER_TEMP/sdk.zip" -d "$HOME/psn00bsdk"
+          unzip -q "$RUNNER_TEMP/gcc.zip" -d "$HOME/mips-toolchain"
+          SDK_CMAKE="$(find "$HOME/psn00bsdk" -path '*/lib/libpsn00b/cmake/sdk.cmake' -print -quit)"
+          GCC_BIN="$(find "$HOME/mips-toolchain" -type f -name mipsel-none-elf-gcc -print -quit)"
+          test -n "$SDK_CMAKE"; test -n "$GCC_BIN"
+          echo "PSN00BSDK_CMAKE=$SDK_CMAKE" >> "$GITHUB_ENV"
+          echo "$(dirname "$GCC_BIN")" >> "$GITHUB_PATH"
+          echo "$HOME/psn00bsdk/bin" >> "$GITHUB_PATH"
+      - name: Configure
+        run: cmake -S minecraft-ps1 -B build-minecraft -G Ninja -DCMAKE_TOOLCHAIN_FILE="$PSN00BSDK_CMAKE" -DPSN00BSDK_TARGET=mipsel-none-elf
+      - name: Build
+        run: cmake --build build-minecraft --target iso --parallel 2
+      - name: Check disc image
+        run: |
+          test -s build-minecraft/minecraft.bin
+          test -s build-minecraft/minecraft.cue
+          ls -lh build-minecraft/minecraft.bin build-minecraft/minecraft.cue
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Minecraft-Creative-PS1
+          path: |
+            build-minecraft/minecraft.bin
+            build-minecraft/minecraft.cue
+          if-no-files-found: error
+          retention-days: 14
