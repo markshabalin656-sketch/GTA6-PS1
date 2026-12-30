@@ -136,6 +136,15 @@ static void draw_world(int tick) {
         box(land->x,205,land->z,land->width,8,land->depth,r,g,b,0);
     }
 
+    /* Downtown building blocks from src/world.c. */
+    for(i=0;i<gta6_building_count;i++) {
+        const BuildingBlock *building = &gta6_buildings[i];
+        int shade = 94 + (building->color * 11);
+        box(building->x,205-(building->height/2),building->z,
+            building->width,building->height,building->depth,
+            shade,shade+4,shade+9,0);
+    }
+
     /* Coastline boulevard: asphalt, sidewalks and sea-side promenade. */
     box(0,190,1250,850,12,1500,65,68,67,0);
     box(-330,177,1120,180,8,1300,151,145,119,0);
