@@ -1,0 +1,57 @@
+name: Build Crash Test Drive PS1
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'crash-test-ps1/**'
+      - '.github/workflows/build-crash-test-ps1.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'crash-test-ps1/**'
+      - '.github/workflows/build-crash-test-ps1.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build unzip curl
+      - name: Install PSn00bSDK and MIPS toolchain
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$HOME/psn00bsdk" "$HOME/mips-toolchain"
+          curl -L --fail --retry 3 https://github.com/Lameguy64/PSn00bSDK/releases/download/v0.24/PSn00bSDK-0.24-Linux.zip -o "$RUNNER_TEMP/psn00bsdk.zip"
+          curl -L --fail --retry 3 https://github.com/Lameguy64/PSn00bSDK/releases/download/v0.24/gcc-mipsel-none-elf-12.3.0-linux.zip -o "$RUNNER_TEMP/mips-toolchain.zip"
+          unzip -q "$RUNNER_TEMP/psn00bsdk.zip" -d "$HOME/psn00bsdk"
+          unzip -q "$RUNNER_TEMP/mips-toolchain.zip" -d "$HOME/mips-toolchain"
+          SDK_CMAKE="$(find "$HOME/psn00bsdk" -path '*/lib/libpsn00b/cmake/sdk.cmake' -print -quit)"
+          GCC_BIN="$(find "$HOME/mips-toolchain" -type f -name mipsel-none-elf-gcc -print -quit)"
+          test -n "$SDK_CMAKE"; test -n "$GCC_BIN"
+          echo "PSN00BSDK_CMAKE=$SDK_CMAKE" >> "$GITHUB_ENV"
+          echo "PSN00BSDK_LIBS=$(dirname "$(dirname "$SDK_CMAKE")")" >> "$GITHUB_ENV"
+          echo "$(dirname "$GCC_BIN")" >> "$GITHUB_PATH"
+          echo "$HOME/psn00bsdk/bin" >> "$GITHUB_PATH"
+      - name: Configure
+        run: cmake -S crash-test-ps1 -B build-crash-test -G Ninja -DCMAKE_TOOLCHAIN_FILE="$PSN00BSDK_CMAKE" -DPSN00BSDK_TARGET=mipsel-none-elf
+      - name: Build
+        run: cmake --build build-crash-test --target iso --parallel 2
+      - name: Verify image
+        run: |
+          test -s build-crash-test/crashtest.bin
+          test -s build-crash-test/crashtest.cue
+          ls -lh build-crash-test/crashtest.bin build-crash-test/crashtest.cue
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Crash-Test-Drive-PS1
+          path: |
+            build-crash-test/crashtest.bin
+            build-crash-test/crashtest.cue
+          if-no-files-found: error
+          retention-days: 14
