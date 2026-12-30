@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <psxgpu.h>
 #include <psxgte.h>
+#include <psxpad.h>
 #include <inline_c.h>
 
 #define W 320
@@ -24,6 +25,11 @@ typedef struct {
 static DB db[2];
 static int active = 0;
 static uint8_t *next_packet;
+static char pad_buffer[2][34];
+static MATRIX camera_matrix;
+static int player_x = 0;
+static int player_z = 0;
+static int camera_yaw = 0;
 
 typedef struct { short a,b,c,d; } Face;
 static const Face faces[6] = {
@@ -50,6 +56,9 @@ static void init_video(void) {
     gte_SetGeomScreen(190);
     gte_SetBackColor(70,70,70);
     SetDispMask(1);
+    InitPAD(&pad_buffer[0][0],34,&pad_buffer[1][0],34);
+    StartPAD();
+    ChangeClearPAD(0);
 }
 
 static void box(int x,int y,int z,int sx,int sy,int sz,
@@ -67,6 +76,7 @@ static void box(int x,int y,int z,int sx,int sy,int sz,
     POLY_F4 *poly = (POLY_F4 *)next_packet;
     RotMatrix(&rot,&m);
     TransMatrix(&m,&pos);
+    CompMatrixLV(&camera_matrix,&m,&m);
     gte_SetRotMatrix(&m);
     gte_SetTransMatrix(&m);
 
@@ -143,11 +153,30 @@ static void draw_world(int tick) {
     draw_character(0,390,46,47,180);
     draw_character(0,260,48,39,190);
 
-    /* Player marker is a distinct dark jacket with light trousers. */
-    box(0,60,300,30,48,22,42,58,72,0);
-    box(0,8,300,20,20,20,190,151,117,0);
-    box(-11,112,300,12,52,14,62,65,67,0);
-    box(11,112,300,12,52,14,62,65,67,0);
+    /* Playable protagonist follows the third-person camera. */
+    draw_character(player_x,player_z,48,65,185);
+}
+
+static void update_game(void) {
+    PADTYPE *pad = (PADTYPE *)&pad_buffer[0][0];
+    SVECTOR yaw = {0, (short)camera_yaw, 0, 0};
+    if(pad->stat == 0 && (pad->type == 0x4 || pad->type == 0x5 || pad->type == 0x7)) {
+        if(!(pad->btn & PAD_LEFT)) camera_yaw += 18;
+        if(!(pad->btn & PAD_RIGHT)) camera_yaw -= 18;
+        if(!(pad->btn & PAD_UP)) { player_x -= isin(camera_yaw) >> 7; player_z += icos(camera_yaw) >> 7; }
+        if(!(pad->btn & PAD_DOWN)) { player_x += isin(camera_yaw) >> 7; player_z -= icos(camera_yaw) >> 7; }
+        if(!(pad->btn & PAD_SQUARE)) { player_x -= icos(camera_yaw) >> 7; player_z -= isin(camera_yaw) >> 7; }
+        if(!(pad->btn & PAD_CIRCLE)) { player_x += icos(camera_yaw) >> 7; player_z += isin(camera_yaw) >> 7; }
+    }
+    {
+        MATRIX view;
+        VECTOR camera_pos = {player_x, -210, player_z - 470};
+        VECTOR inverse_pos = {-camera_pos.vx, -camera_pos.vy, -camera_pos.vz};
+        RotMatrix(&yaw, &view);
+        ApplyMatrixLV(&view, &inverse_pos, &inverse_pos);
+        TransMatrix(&view, &inverse_pos);
+        camera_matrix = view;
+    }
 }
 
 static void present(void) {
@@ -165,6 +194,7 @@ int main(void) {
     int frame = 0;
     init_video();
     for(;;) {
+        update_game();
         next_packet = db[active].packets;
         draw_world(frame++);
         present();
