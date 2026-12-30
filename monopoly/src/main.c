@@ -5,6 +5,7 @@
 #include <sys/types.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 #include <psxgpu.h>
 #include <psxpad.h>
 #include <psxfont.h>
@@ -12,7 +13,7 @@
 
 #define SCREEN_W 320
 #define SCREEN_H 240
-#define OT_LEN   OT_LEN
+#define OT_LEN   256
 #define PACKET_BYTES 8192
 
 typedef struct {
