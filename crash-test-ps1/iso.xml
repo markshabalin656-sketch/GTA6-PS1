@@ -1,6 +1,10 @@
-<iso9660>
-  <directory_tree>
-    <file name="SYSTEM.CNF" source="system.cnf"/>
-    <file name="CRASHTST.EXE" source="crashtest.exe"/>
-  </directory_tree>
-</iso9660>
+<?xml version="1.0"?>
+<iso_project>
+  <track type="data">
+    <identifiers system="PLAYSTATION" application="CRASHTEST" volume="CRASHTEST"/>
+    <directory_tree>
+      <file name="CRASHTST.EXE" source="crashtest.exe"/>
+      <file name="SYSTEM.CNF" source="${PROJECT_SOURCE_DIR}/system.cnf"/>
+    </directory_tree>
+  </track>
+</iso_project>
