@@ -1,0 +1,6 @@
+<iso9660>
+  <directory_tree>
+    <file name="SYSTEM.CNF" source="system.cnf"/>
+    <file name="CRASHTST.EXE" source="crashtest.exe"/>
+  </directory_tree>
+</iso9660>
