@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<iso_project>
+    <track type="data">
+        <identifiers
+            system="PLAYSTATION"
+            volume="GTA6_PS1"
+            volume_set="GTA6_PS1"
+            publisher="GTA6PS1"
+            data_preparer="PSn00bSDK"
+            application="PLAYSTATION"
+            copyright="README.TXT;1"
+        />
+        <directory_tree>
+            <file name="SYSTEM.CNF" type="data" source="${PROJECT_SOURCE_DIR}/system.cnf" />
+            <file name="GTA6.EXE" type="data" source="gta6.exe" />
+            <dummy sectors="512"/>
+        </directory_tree>
+    </track>
+</iso_project>
