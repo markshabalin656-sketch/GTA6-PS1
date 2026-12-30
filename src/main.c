@@ -31,6 +31,10 @@ static MATRIX camera_matrix;
 static int player_x = 0;
 static int player_z = 0;
 static int camera_yaw = 0;
+static int driving = 0;
+static int player_car_x = 70;
+static int player_car_z = 320;
+static int previous_cross = 0;
 
 typedef struct { short a,b,c,d; } Face;
 static const Face faces[6] = {
@@ -167,21 +171,74 @@ static void draw_world(int tick) {
     draw_character(0,390,46,47,180);
     draw_character(0,260,48,39,190);
 
-    /* Playable protagonist follows the third-person camera. */
-    draw_character(player_x,player_z,48,65,185);
+    /* A drivable original compact car and its simple cabin. */
+    box(player_car_x,150,player_car_z,92,34,150,166,48,42,0);
+    box(player_car_x,124,player_car_z-8,54,27,72,72,104,119,0);
+    box(player_car_x-30,171,player_car_z-49,24,20,22,25,25,27,0);
+    box(player_car_x+30,171,player_car_z-49,24,20,22,25,25,27,0);
+    box(player_car_x-30,171,player_car_z+49,24,20,22,25,25,27,0);
+    box(player_car_x+30,171,player_car_z+49,24,20,22,25,25,27,0);
+
+    /* Show the player on foot, or keep the camera focused on the car. */
+    if(!driving) draw_character(player_x,player_z,48,65,185);
 }
 
 static void update_game(void) {
     PADTYPE *pad = (PADTYPE *)&pad_buffer[0][0];
     SVECTOR yaw = {0, (short)camera_yaw, 0, 0};
-    if(pad->stat == 0 && (pad->type == 0x4 || pad->type == 0x5 || pad->type == 0x7)) {
-        if(!(pad->btn & PAD_LEFT)) camera_yaw += 18;
-        if(!(pad->btn & PAD_RIGHT)) camera_yaw -= 18;
-        if(!(pad->btn & PAD_UP)) { player_x -= isin(camera_yaw) >> 7; player_z += icos(camera_yaw) >> 7; }
-        if(!(pad->btn & PAD_DOWN)) { player_x += isin(camera_yaw) >> 7; player_z -= icos(camera_yaw) >> 7; }
-        if(!(pad->btn & PAD_SQUARE)) { player_x -= icos(camera_yaw) >> 7; player_z -= isin(camera_yaw) >> 7; }
-        if(!(pad->btn & PAD_CIRCLE)) { player_x += icos(camera_yaw) >> 7; player_z += isin(camera_yaw) >> 7; }
+    int valid_pad = (pad->stat == 0 &&
+        (pad->type == 0x4 || pad->type == 0x5 || pad->type == 0x7));
+    int cross_now = valid_pad && !(pad->btn & PAD_CROSS);
+
+    if(valid_pad) {
+        if(cross_now && !previous_cross) {
+            int dx = player_x - player_car_x;
+            int dz = player_z - player_car_z;
+            if(driving) {
+                driving = 0;
+                player_x = player_car_x + 70;
+                player_z = player_car_z;
+            } else if((dx*dx + dz*dz) < 180*180) {
+                driving = 1;
+            }
+        }
+        previous_cross = cross_now;
+
+        if(!driving) {
+            if(!(pad->btn & PAD_LEFT)) camera_yaw += 18;
+            if(!(pad->btn & PAD_RIGHT)) camera_yaw -= 18;
+            if(!(pad->btn & PAD_UP)) { player_x -= isin(camera_yaw) >> 7; player_z += icos(camera_yaw) >> 7; }
+            if(!(pad->btn & PAD_DOWN)) { player_x += isin(camera_yaw) >> 7; player_z -= icos(camera_yaw) >> 7; }
+            if(!(pad->btn & PAD_SQUARE)) { player_x -= icos(camera_yaw) >> 7; player_z -= isin(camera_yaw) >> 7; }
+            if(!(pad->btn & PAD_CIRCLE)) { player_x += icos(camera_yaw) >> 7; player_z += isin(camera_yaw) >> 7; }
+        } else {
+            if(!(pad->btn & PAD_LEFT)) camera_yaw += 12;
+            if(!(pad->btn & PAD_RIGHT)) camera_yaw -= 12;
+            if(!(pad->btn & PAD_UP)) {
+                player_car_x -= isin(camera_yaw) >> 7;
+                player_car_z += icos(camera_yaw) >> 7;
+            }
+            if(!(pad->btn & PAD_DOWN)) {
+                player_car_x += isin(camera_yaw) >> 7;
+                player_car_z -= icos(camera_yaw) >> 7;
+            }
+            player_x = player_car_x;
+            player_z = player_car_z;
+        }
+    } else {
+        previous_cross = 0;
     }
+
+    /* Clamp movement to a broad playable island area. */
+    if(player_x < -950) player_x = -950;
+    if(player_x > 950) player_x = 950;
+    if(player_z < -1250) player_z = -1250;
+    if(player_z > 1350) player_z = 1350;
+    if(player_car_x < -950) player_car_x = -950;
+    if(player_car_x > 950) player_car_x = 950;
+    if(player_car_z < -1250) player_car_z = -1250;
+    if(player_car_z > 1350) player_car_z = 1350;
+
     {
         MATRIX view;
         VECTOR camera_pos = {player_x, -210, player_z - 470};
