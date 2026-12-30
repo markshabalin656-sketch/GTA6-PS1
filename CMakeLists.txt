@@ -7,7 +7,7 @@ project(
     DESCRIPTION "Retro open-world PS1 prototype"
 )
 
-psn00bsdk_add_executable(gta6 GPREL src/main.c)
+psn00bsdk_add_executable(gta6 GPREL src/main.c src/world.c)
 
 psn00bsdk_add_cd_image(
     iso
