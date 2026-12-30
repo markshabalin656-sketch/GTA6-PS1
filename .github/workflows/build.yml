@@ -45,7 +45,7 @@ jobs:
             exit 1
           fi
           echo "PSN00BSDK_CMAKE=$SDK_CMAKE" >> "$GITHUB_ENV"
-          echo "PSN00BSDK_LIBS=$(dirname "$(dirname "$(dirname "$SDK_CMAKE")")")" >> "$GITHUB_ENV"
+          echo "PSN00BSDK_LIBS=$(dirname "$(dirname "$SDK_CMAKE")")" >> "$GITHUB_ENV"
           echo "$(dirname "$GCC_BIN")" >> "$GITHUB_PATH"
           echo "$HOME/psn00bsdk/bin" >> "$GITHUB_PATH"
 
