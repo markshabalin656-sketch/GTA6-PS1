@@ -26,10 +26,6 @@ static int active = 0;
 static uint8_t *next_packet;
 
 typedef struct { short a,b,c,d; } Face;
-static const SVECTOR cube[8] = {
-    {-50,-50,-50,0},{50,-50,-50,0},{-50,50,-50,0},{50,50,-50,0},
-    {-50,-50,50,0},{50,-50,50,0},{-50,50,50,0},{50,50,50,0}
-};
 static const Face faces[6] = {
     {0,1,2,3},{4,6,5,7},{0,2,4,6},
     {1,5,3,7},{0,4,1,5},{2,3,6,7}
@@ -59,6 +55,12 @@ static void init_video(void) {
 static void box(int x,int y,int z,int sx,int sy,int sz,
                 int r,int g,int b,int rz) {
     SVECTOR rot = {0,0,rz,0};
+    SVECTOR v[8] = {
+        {-sx/2,-sy/2,-sz/2,0},{sx/2,-sy/2,-sz/2,0},
+        {-sx/2,sy/2,-sz/2,0},{sx/2,sy/2,-sz/2,0},
+        {-sx/2,-sy/2,sz/2,0},{sx/2,-sy/2,sz/2,0},
+        {-sx/2,sy/2,sz/2,0},{sx/2,sy/2,sz/2,0}
+    };
     VECTOR pos = {x,y,z};
     MATRIX m;
     int i,p;
@@ -70,12 +72,12 @@ static void box(int x,int y,int z,int sx,int sy,int sz,
 
     for(i=0;i<6;i++) {
         const Face *f = &faces[i];
-        gte_ldv3(&cube[f->a],&cube[f->b],&cube[f->c]);
+        gte_ldv3(&v[f->a],&v[f->b],&v[f->c]);
         gte_rtpt();
         gte_nclip();
         gte_stopz(&p);
         if(p <= 0) continue;
-        gte_ldv0(&cube[f->d]);
+        gte_ldv0(&v[f->d]);
         gte_rtps();
         gte_avsz4();
         gte_stotz(&p);
