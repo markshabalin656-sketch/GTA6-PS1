@@ -31,9 +31,10 @@ The output CD image target is `iso`; the SDK generates the .bin and .cue files i
 - D-pad Up/Down: move forward/back
 - D-pad Left/Right: turn
 - Square/Circle: strafe left/right
+- Cross: enter or leave the nearby red car; while driving, D-pad controls the car
 
 ## Project structure
-- `src/main.c` — GTE scene, controller input and third-person camera
+- `src/main.c` — GTE scene, controller input, third-person camera and basic car mode
 - `src/world.h`, `src/world.c` — island districts and city blockout data
 - `docs/MIAMI_MAP_BLOCKOUT.md` — scene plan and original character concepts
 - `CMakeLists.txt` — PSn00bSDK build target and CD image
