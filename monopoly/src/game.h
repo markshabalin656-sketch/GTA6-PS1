@@ -16,11 +16,11 @@ typedef struct {
     int position;
     int money;
     int jail_turns;
-    unsigned int owned_mask_lo;
 } Player;
 
 typedef struct {
     Player players[PLAYER_COUNT];
+    signed char owner[BOARD_SPACES];
     int current_player;
     int last_roll;
     int game_over;
