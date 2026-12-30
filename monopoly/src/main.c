@@ -8,7 +8,7 @@
 #include <string.h>
 #include <psxgpu.h>
 #include <psxpad.h>
-#include <psxfont.h>
+#include <psxetc.h>
 #include "game.h"
 
 #define SCREEN_W 320
@@ -207,7 +207,7 @@ static void update_input(void) {
     static unsigned short previous=0xFFFF;
     unsigned short pressed;
     if(pad->stat!=0 || pad->type==0) return;
-    pressed=(unsigned short)(previous & pad->btn);
+    pressed=(unsigned short)(previous & (unsigned short)~pad->btn);
     previous=pad->btn;
     if(screen_mode==0) {
         if(!(pad->btn & PAD_CROSS)) screen_mode=1;
