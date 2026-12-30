@@ -1,0 +1,10 @@
+<?xml version="1.0"?>
+<iso_project>
+  <track type="data">
+    <identifiers system="PLAYSTATION" application="MINECRAFT" volume="MINECRAFT"/>
+    <directory_tree>
+      <file name="MINECRAFT.EXE" source="minecraft.exe"/>
+      <file name="SYSTEM.CNF" source="${PROJECT_SOURCE_DIR}/system.cnf"/>
+    </directory_tree>
+  </track>
+</iso_project>
