@@ -1,0 +1,72 @@
+name: Build Monopoly PS1
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'monopoly/**'
+      - '.github/workflows/build-monopoly.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'monopoly/**'
+      - '.github/workflows/build-monopoly.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake ninja-build unzip curl
+
+      - name: Install PSn00bSDK and MIPS toolchain
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p "$HOME/psn00bsdk" "$HOME/mips-toolchain"
+          curl -L --fail --retry 3 https://github.com/Lameguy64/PSn00bSDK/releases/download/v0.24/PSn00bSDK-0.24-Linux.zip -o "$RUNNER_TEMP/psn00bsdk.zip"
+          curl -L --fail --retry 3 https://github.com/Lameguy64/PSn00bSDK/releases/download/v0.24/gcc-mipsel-none-elf-12.3.0-linux.zip -o "$RUNNER_TEMP/mips-toolchain.zip"
+          unzip -q "$RUNNER_TEMP/psn00bsdk.zip" -d "$HOME/psn00bsdk"
+          unzip -q "$RUNNER_TEMP/mips-toolchain.zip" -d "$HOME/mips-toolchain"
+          SDK_CMAKE="$(find "$HOME/psn00bsdk" -path '*/lib/libpsn00b/cmake/sdk.cmake' -print -quit)"
+          GCC_BIN="$(find "$HOME/mips-toolchain" -type f -name mipsel-none-elf-gcc -print -quit)"
+          test -n "$SDK_CMAKE"
+          test -n "$GCC_BIN"
+          echo "PSN00BSDK_CMAKE=$SDK_CMAKE" >> "$GITHUB_ENV"
+          echo "PSN00BSDK_LIBS=$(dirname "$(dirname "$SDK_CMAKE")")" >> "$GITHUB_ENV"
+          echo "$(dirname "$GCC_BIN")" >> "$GITHUB_PATH"
+          echo "$HOME/psn00bsdk/bin" >> "$GITHUB_PATH"
+
+      - name: Configure Monopoly
+        run: |
+          cmake -S monopoly -B build-monopoly -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$PSN00BSDK_CMAKE" \
+            -DPSN00BSDK_TARGET=mipsel-none-elf
+
+      - name: Build PS1 executable and disc
+        run: cmake --build build-monopoly --target iso --parallel 2
+
+      - name: Verify disc image
+        run: |
+          test -s build-monopoly/monopoly.bin
+          test -s build-monopoly/monopoly.cue
+          ls -lh build-monopoly/monopoly.bin build-monopoly/monopoly.cue
+
+      - name: Upload Monopoly PS1 image
+        uses: actions/upload-artifact@v4
+        with:
+          name: Monopoly-PS1-disc-image
+          path: |
+            build-monopoly/monopoly.bin
+            build-monopoly/monopoly.cue
+          if-no-files-found: error
+          retention-days: 14
