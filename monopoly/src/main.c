@@ -9,6 +9,7 @@
 #include <psxgpu.h>
 #include <psxpad.h>
 #include <psxetc.h>
+#include <psxspu.h>
 #include "game.h"
 
 #define SCREEN_W 320
@@ -32,6 +33,7 @@ static GameState game;
 static unsigned int rng_seed = 0x13579BDFu;
 static int screen_mode = 0; /* 0 title, 1 token select, 2 board */
 static int token_choice = 0;
+static int title_choice = 0;
 static int selected_action = 0;
 static int last_roll_anim = 0;
 static int dice_value = 1;
@@ -39,6 +41,34 @@ static int move_left = 0;
 static int move_tick = 0;
 static int message_timer = 0;
 static char status_line[64] = "PRESS CROSS TO START";
+static unsigned char music_adpcm[5040];
+static const char music_b64[]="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";
+static void decode_music(void) {
+    unsigned int acc=0; int bits=0, out=0; unsigned int i;
+    for(i=0; music_b64[i] && out<5040; i++) {
+        const char *p="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        const char *q=strchr(p,music_b64[i]); int v;
+        if(!q) continue; v=(int)(q-p); acc=(acc<<6)|(unsigned int)v; bits+=6;
+        if(bits>=8) { bits-=8; music_adpcm[out++]=(unsigned char)((acc>>bits)&255u); }
+    }
+}
+static int music_enabled=1;
+static void start_music(void) {
+    decode_music(); SpuInit(); SpuSetTransferMode(SPU_TRANSFER_BY_DMA);
+    SpuSetTransferStartAddr(0x1010);
+    SpuWrite((const uint32_t *)music_adpcm,sizeof(music_adpcm));
+    SpuIsTransferCompleted(SPU_TRANSFER_WAIT);
+    SpuSetCommonMasterVolume(0x3fff,0x3fff);
+    SpuSetVoiceVolume(0,0x1600,0x1600);
+    SpuSetVoicePitch(0,getSPUSampleRate(11025));
+    SpuSetVoiceStartAddr(0,0x1010);
+    SpuSetVoiceADSR(0,0x0f,0x00,0x00,0x1f,0x0f);
+    SpuSetKey(1,1);
+}
+static void toggle_music(void) {
+    music_enabled=!music_enabled; SpuSetKey(music_enabled,1);
+}
+
 
 static void add_quad(int x0,int y0,int x1,int y1,int x2,int y2,int x3,int y3,
                      int r,int g,int b) {
@@ -184,13 +214,16 @@ static void draw_dice(void) {
 }
 
 static void draw_title(void) {
-    add_box2d(25,35,270,165,30,48,67);
-    add_quad(40,50,280,50,268,80,52,80,64,155,102);
-    FntPrint(font_id,"\n\n       CITY TRADER 3D\n");
-    FntPrint(font_id,"\n       PLAYSTATION 1\n");
-    FntPrint(font_id,"\n\n       CROSS - NEW GAME\n");
-    FntPrint(font_id,"       ORIGINAL BOARD GAME\n");
-    FntPrint(font_id,"\n       X TO CONTINUE");
+    add_box2d(12,18,296,204,12,20,35);
+    add_quad(22,28,298,28,282,72,38,72,35,105,138);
+    add_box2d(34,91,252,92,22,37,58);
+    add_box2d(42,100,236,34,title_choice==0?48:29,83,112);
+    add_box2d(42,143,236,34,title_choice==1?48:29,83,112);
+    FntPrint(font_id,"\n\n          CITY TRADER\n");
+    FntPrint(font_id,"\n          BOARD GAME\n\n");
+    FntPrint(font_id,"       %s START GAME\n\n",title_choice==0?">":" ");
+    FntPrint(font_id,"       %s MUSIC: %s\n\n",title_choice==1?">":" ",music_enabled?"ON":"OFF");
+    FntPrint(font_id,"\n    ARROWS: MOVE     ENTER / X: SELECT");
 }
 
 static void draw_select(void) {
@@ -210,26 +243,32 @@ static void update_input(void) {
     pressed=(unsigned short)(previous & (unsigned short)~pad->btn);
     previous=pad->btn;
     if(screen_mode==0) {
-        if(!(pad->btn & PAD_CROSS)) screen_mode=1;
+        if(pressed & PAD_UP) title_choice=(title_choice+1)%2;
+        if(pressed & PAD_DOWN) title_choice=(title_choice+1)%2;
+        if(pressed & PAD_CROSS) {
+            if(title_choice==0) screen_mode=1;
+            else toggle_music();
+        }
     } else if(screen_mode==1) {
         if(pressed & PAD_UP) token_choice=(token_choice+2)%3;
         if(pressed & PAD_DOWN) token_choice=(token_choice+1)%3;
-        if(!(pad->btn & PAD_CROSS)) {
+        if(pressed & PAD_CROSS) {
             game_init(&game);
             screen_mode=2;
-            strcpy(status_line,"YOUR TURN - PRESS CROSS TO ROLL");
+            strcpy(status_line,"YOUR TURN - CROSS: ROLL");
             message_timer=120;
         }
-        if(!(pad->btn & PAD_CIRCLE)) screen_mode=0;
+        if(pressed & PAD_CIRCLE) screen_mode=0;
     } else {
+        if(pressed & PAD_SELECT) toggle_music();
         if(move_left>0) return;
-        if(game.current_player==0 && !(pad->btn & PAD_CROSS)) {
+        if(game.current_player==0 && (pressed & PAD_CROSS)) {
             dice_value=game_roll(&game,&rng_seed);
             move_left=dice_value;
             move_tick=0;
             strcpy(status_line,"ROLLING...");
         }
-        if(game.current_player==0 && !(pad->btn & PAD_TRIANGLE)) {
+        if(game.current_player==0 && (pressed & PAD_TRIANGLE)) {
             int pos=game.players[0].position;
             if(board[pos].price>0 && game.owner[pos]==-1) {
                 if(game_buy_current(&game)) strcpy(status_line,"PROPERTY PURCHASED!");
@@ -272,6 +311,7 @@ static void update_game(void) {
 
 int main(void) {
     init_video();
+    start_music();
     game_init(&game);
     for(;;) {
         update_input();
