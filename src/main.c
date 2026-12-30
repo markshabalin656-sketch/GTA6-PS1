@@ -76,24 +76,32 @@ static void box(int x,int y,int z,int sx,int sy,int sz,
         {-sx/2,sy/2,sz/2,0},{sx/2,sy/2,sz/2,0}
     };
     VECTOR pos = {x,y,z};
-    MATRIX m;
+    MATRIX world_matrix, object_matrix;
     int i,p;
+    int32_t z0,z1,z2,z3;
     POLY_F4 *poly = (POLY_F4 *)next_packet;
-    RotMatrix(&rot,&m);
-    TransMatrix(&m,&pos);
-    CompMatrixLV(&camera_matrix,&m,&m);
-    gte_SetRotMatrix(&m);
-    gte_SetTransMatrix(&m);
+    RotMatrix(&rot,&world_matrix);
+    TransMatrix(&world_matrix,&pos);
+    /* Never use the same MATRIX as both input and output here. */
+    CompMatrixLV(&camera_matrix,&world_matrix,&object_matrix);
+    gte_SetRotMatrix(&object_matrix);
+    gte_SetTransMatrix(&object_matrix);
 
     for(i=0;i<6;i++) {
         const Face *f = &faces[i];
         gte_ldv3(&v[f->a],&v[f->b],&v[f->c]);
         gte_rtpt();
+        /* Reject faces crossing the near plane: PS1 GTE does not clip them. */
+        gte_stsz3(&z0,&z1,&z2);
+        if(z0 < 96 || z1 < 96 || z2 < 96 ||
+           z0 > 30000 || z1 > 30000 || z2 > 30000) continue;
+        gte_ldv0(&v[f->d]);
+        gte_rtps();
+        gte_stsz(&z3);
+        if(z3 < 96 || z3 > 30000) continue;
         gte_nclip();
         gte_stopz(&p);
         if(p <= 0) continue;
-        gte_ldv0(&v[f->d]);
-        gte_rtps();
         gte_avsz4();
         gte_stotz(&p);
         p >>= 2;
@@ -103,6 +111,15 @@ static void box(int x,int y,int z,int sx,int sy,int sz,
         gte_stsxy1(&poly->x1);
         gte_stsxy2(&poly->x2);
         gte_stsxy(&poly->x3);
+        /* Drop extreme projected quads instead of drawing screen-spanning junk. */
+        if(poly->x0 < -512 || poly->x0 > 832 ||
+           poly->x1 < -512 || poly->x1 > 832 ||
+           poly->x2 < -512 || poly->x2 > 832 ||
+           poly->x3 < -512 || poly->x3 > 832 ||
+           poly->y0 < -512 || poly->y0 > 752 ||
+           poly->y1 < -512 || poly->y1 > 752 ||
+           poly->y2 < -512 || poly->y2 > 752 ||
+           poly->y3 < -512 || poly->y3 > 752) continue;
         setRGB0(poly,r,g,b);
         addPrim(&db[active].ot[p],poly);
         poly++;
